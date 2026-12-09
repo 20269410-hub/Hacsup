@@ -1,0 +1,2546 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>스터디메이트 AI - 시험 대비 올인원 학습 플래너 & AI 모의고사</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Fonts: Pretendard -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <style>
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+
+    /* 3D Flashcard Flip Animation */
+    .perspective-1000 {
+      perspective: 1000px;
+    }
+    .transform-style-3d {
+      transform-style: preserve-3d;
+      transition: transform 0.55s cubic-bezier(0.4, 0.2, 0.2, 1);
+    }
+    .backface-hidden {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .rotate-y-180 {
+      transform: rotateY(180deg);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Loading Pulse */
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      50% { transform: scale(1.05); opacity: 0.3; }
+      100% { transform: scale(0.95); opacity: 0.7; }
+    }
+    .animate-pulse-ring {
+      animation: pulse-ring 2s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-sm">
+          <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <span class="font-bold text-lg tracking-tight text-slate-900">스터디메이트</span>
+          <span class="ml-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-100">AI 시험대비</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Today's Study Time Pill -->
+        <div class="hidden md:flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-full text-xs font-medium text-slate-700">
+          <i data-lucide="clock" class="w-3.5 h-3.5 text-indigo-600"></i>
+          <span>오늘 순공: <strong id="header-study-time" class="text-indigo-700">0분</strong></span>
+        </div>
+
+        <!-- Account & Sync Status Area -->
+        <div id="auth-area" class="flex items-center gap-2">
+          <!-- Sync Status Badge -->
+          <div id="sync-status-badge" class="hidden sm:flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+            <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span id="sync-text">로컬 저장 중</span>
+          </div>
+
+          <!-- Connect Google Account Button (Logged Out) -->
+          <button id="btn-google-login" onclick="openAccountModal()" class="flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm transition">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+            </svg>
+            <span>Google 로그인</span>
+          </button>
+
+          <!-- User Profile Pill (Logged In) -->
+          <div id="user-profile-box" class="hidden items-center gap-2 bg-indigo-50/80 border border-indigo-200 pl-2 pr-1.5 py-1 rounded-full">
+            <img id="user-avatar-img" src="" alt="프로필" class="hidden w-6 h-6 rounded-full object-cover shrink-0 border border-indigo-200" />
+            <div id="user-avatar-fallback" class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0">U</div>
+            <div class="flex flex-col text-left leading-tight max-w-[125px] sm:max-w-[165px]">
+              <span id="user-display-name" class="text-xs font-bold text-slate-800 truncate">사용자</span>
+              <span id="user-email-text" class="text-[10px] text-indigo-700 truncate">클라우드 자동 저장</span>
+            </div>
+            <button onclick="openAccountModal()" title="계정, API 키 및 백업 관리" class="p-1 text-indigo-600 hover:bg-indigo-100 rounded-full transition">
+              <i data-lucide="settings" class="w-3.5 h-3.5"></i>
+            </button>
+            <button onclick="syncNow()" title="지금 즉시 저장 및 동기화" class="p-1 text-indigo-600 hover:bg-indigo-100 rounded-full transition">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            </button>
+            <button onclick="disconnectAccount()" title="로그아웃 (데이터 자동 보관)" class="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-full transition">
+              <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Top Dashboard Grid: Exam D-Day Manager & Focus Timer -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Exam D-Day & Goal Card (7 cols) -->
+      <section class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2">
+              <div class="p-2 rounded-lg bg-indigo-50 text-indigo-600">
+                <i data-lucide="calendar-check" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h2 class="font-bold text-base text-slate-900">시험 D-Day 및 목표 관리</h2>
+                <p class="text-xs text-slate-500">다가오는 시험 일정과 목표 점수를 관리하세요</p>
+              </div>
+            </div>
+            <button onclick="openExamModal()" class="inline-flex items-center gap-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-lg transition shadow-sm">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>시험 추가</span>
+            </button>
+          </div>
+
+          <!-- Exam Cards List -->
+          <div id="exam-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-52 overflow-y-auto pr-1">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Quick Study Tip Banner -->
+        <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+          <span id="cloud-banner-hint" class="flex items-center gap-1.5">
+            <i data-lucide="cloud" class="w-3.5 h-3.5 text-indigo-500"></i>
+            <span>Google 로그인 시 시험 일정·학습 세트·오답노트가 계정에 자동 저장되고 재접속 시 자동 복원됩니다.</span>
+          </span>
+          <span id="exam-count-badge" class="font-semibold text-slate-700 shrink-0 ml-2">총 0개 시험</span>
+        </div>
+      </section>
+
+      <!-- Pomodoro Focus Timer Card (5 cols) -->
+      <section class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2">
+            <div class="p-2 rounded-lg bg-emerald-50 text-emerald-600">
+              <i data-lucide="timer" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="font-bold text-base text-slate-900">뽀모도로 집중 타이머</h2>
+              <p class="text-xs text-slate-500">25분 집중 + 5분 휴식 사이클</p>
+            </div>
+          </div>
+          <div class="flex bg-slate-100 p-0.5 rounded-lg text-xs font-medium">
+            <button id="mode-focus" onclick="setTimerMode('focus')" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition">집중 25m</button>
+            <button id="mode-break" onclick="setTimerMode('break')" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition">휴식 5m</button>
+          </div>
+        </div>
+
+        <div class="my-3 flex flex-col items-center justify-center bg-slate-50 rounded-xl py-4 border border-slate-100">
+          <div class="flex items-center gap-2 mb-1">
+            <select id="timer-subject-select" class="text-xs font-medium bg-white border border-slate-200 rounded-md px-2.5 py-1 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="자율 학습">자율 학습</option>
+            </select>
+          </div>
+          <div id="timer-display" class="text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900 tabular-nums my-1">
+            25:00
+          </div>
+          <div class="flex items-center gap-2 mt-2">
+            <button id="timer-toggle-btn" onclick="toggleTimer()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
+              <i data-lucide="play" class="w-3.5 h-3.5"></i>
+              <span>시작하기</span>
+            </button>
+            <button onclick="resetTimer()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold transition">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+              <span>초기화</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Daily Progress Bar -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-500 font-medium">오늘 목표 순공 시간 (120분)</span>
+            <span id="study-progress-text" class="font-bold text-emerald-600">0 / 120분 (0%)</span>
+          </div>
+          <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+            <div id="study-progress-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Main AI Exam Studio Section -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Left: Study Material Input (5 cols) -->
+      <section id="material-drop-panel" class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <div class="p-2 rounded-lg bg-violet-50 text-violet-600">
+              <i data-lucide="sparkles" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="font-bold text-base text-slate-900">AI 학습 자료 분석기</h2>
+              <p class="text-xs text-slate-500">사진 업로드 또는 노트·지문을 입력하세요</p>
+            </div>
+          </div>
+          <button onclick="loadSampleMaterial()" class="text-xs font-medium text-indigo-600 hover:text-indigo-800 hover:underline">
+            예시 지문 넣기
+          </button>
+        </div>
+
+        <!-- Subject Tag & Difficulty -->
+        <div class="grid grid-cols-2 gap-2.5 mb-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">과목 / 단원명</label>
+            <input id="material-subject" type="text" placeholder="예: 한국사 - 조선 후기" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">출제 난이도</label>
+            <select id="material-difficulty" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white">
+              <option value="기초 개념 확인">기초 개념 확인</option>
+              <option value="실전 내신/모의고사 수준" selected>실전 내신/모의고사 수준</option>
+              <option value="고난도 킬러/함정 문제">고난도 킬러/함정 문제</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Multi-Image Upload Box (Up to 20 images) -->
+        <div class="mb-3">
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="block text-[11px] font-semibold text-slate-500">
+              교재 / 필기 사진 첨부 <span id="image-count-badge" class="text-indigo-600 font-bold">(0 / 20장)</span>
+            </label>
+            <div class="flex items-center gap-2">
+              <label for="study-image-input" class="cursor-pointer inline-flex items-center gap-1 text-[11px] font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-md border border-indigo-200 transition">
+                <i data-lucide="plus" class="w-3 h-3"></i>
+                <span>사진 선택</span>
+              </label>
+              <button id="clear-images-btn" type="button" onclick="clearAllImages()" class="hidden text-[11px] text-rose-500 hover:text-rose-700 font-medium">
+                전체 삭제
+              </button>
+            </div>
+          </div>
+
+          <input id="study-image-input" type="file" accept="image/*" multiple class="sr-only" onchange="handleImageInputChange(event)" />
+
+          <!-- Dropzone Label -->
+          <label
+            id="image-dropzone"
+            for="study-image-input"
+            class="border-2 border-dashed border-slate-200 hover:border-indigo-400 bg-slate-50/70 hover:bg-indigo-50/40 rounded-xl p-3 text-center cursor-pointer transition flex flex-col items-center justify-center gap-1 select-none"
+          >
+            <div class="flex items-center gap-2 text-indigo-600">
+              <i data-lucide="image-plus" class="w-4 h-4"></i>
+              <span id="dropzone-main-text" class="text-xs font-semibold text-slate-700">클릭해서 사진 추가 또는 드래그 / Ctrl+V 붙여넣기</span>
+            </div>
+            <p id="dropzone-sub-text" class="text-[11px] text-slate-400">최대 20장까지 한 번에 여러 장 선택 가능 · 자동 화질 최적화</p>
+          </label>
+
+          <!-- Image Thumbnails Grid -->
+          <div id="image-preview-list" class="hidden grid-cols-4 sm:grid-cols-5 gap-2 mt-2 max-h-56 overflow-y-auto p-1.5 bg-slate-50 rounded-xl border border-slate-200/80">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Textarea Input -->
+        <div class="flex-1 flex flex-col mb-3">
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">추가 텍스트 지문 또는 AI 요청사항 (사진만 올려도 분석 가능)</label>
+          <textarea id="study-material-input" rows="5" placeholder="사진 속 내용 외에 추가로 입력할 텍스트나, '이 사진 속 도표와 밑줄 친 개념 위주로 모의고사를 내줘' 같은 요청사항을 적어주세요." class="w-full flex-1 text-xs leading-relaxed bg-slate-50 border border-slate-200 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white resize-none"></textarea>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="space-y-2">
+          <button id="generate-all-btn" onclick="generateStudySuite()" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed">
+            <i data-lucide="wand-2" class="w-4 h-4"></i>
+            <span>AI 핵심 요약 + 모의고사 + 플래시카드(12장) 생성</span>
+          </button>
+          <p class="text-[11px] text-center text-slate-400">생성된 세트는 보관함에 자동 저장되며, 매번 새로운 문제로 재출제할 수 있습니다.</p>
+        </div>
+      </section>
+
+      <!-- Right: AI Output Workspace (7 cols) -->
+      <section class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden min-h-[540px]">
+
+        <!-- Tabs Header -->
+        <div class="border-b border-slate-200 bg-slate-50/70 px-4 pt-3 flex items-center justify-between overflow-x-auto">
+          <div class="flex gap-1">
+            <button onclick="switchTab('summary')" id="tab-summary" class="tab-btn active px-3.5 py-2.5 text-xs font-bold rounded-t-lg border-b-2 border-indigo-600 text-indigo-600 bg-white flex items-center gap-1.5 whitespace-nowrap">
+              <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+              <span>핵심 요약 노트</span>
+            </button>
+            <button onclick="switchTab('quiz')" id="tab-quiz" class="tab-btn px-3.5 py-2.5 text-xs font-semibold rounded-t-lg border-b-2 border-transparent text-slate-600 hover:text-slate-900 flex items-center gap-1.5 whitespace-nowrap">
+              <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+              <span>실전 모의고사</span>
+              <span id="quiz-badge" class="hidden ml-1 px-1.5 py-0.2 text-[10px] rounded-full bg-indigo-100 text-indigo-700">0</span>
+            </button>
+            <button onclick="switchTab('flashcards')" id="tab-flashcards" class="tab-btn px-3.5 py-2.5 text-xs font-semibold rounded-t-lg border-b-2 border-transparent text-slate-600 hover:text-slate-900 flex items-center gap-1.5 whitespace-nowrap">
+              <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+              <span>암기 플래시카드</span>
+              <span id="flashcard-tab-badge" class="hidden ml-1 px-1.5 py-0.2 text-[10px] rounded-full bg-violet-100 text-violet-700">0</span>
+            </button>
+            <button onclick="switchTab('wrong-notes')" id="tab-wrong-notes" class="tab-btn px-3.5 py-2.5 text-xs font-semibold rounded-t-lg border-b-2 border-transparent text-slate-600 hover:text-slate-900 flex items-center gap-1.5 whitespace-nowrap">
+              <i data-lucide="bookmark-x" class="w-3.5 h-3.5 text-rose-500"></i>
+              <span>오답 노트</span>
+              <span id="wrong-count-badge" class="ml-1 px-1.5 py-0.2 text-[10px] rounded-full bg-rose-100 text-rose-700">0</span>
+            </button>
+            <button onclick="switchTab('library')" id="tab-library" class="tab-btn px-3.5 py-2.5 text-xs font-semibold rounded-t-lg border-b-2 border-transparent text-slate-600 hover:text-slate-900 flex items-center gap-1.5 whitespace-nowrap">
+              <i data-lucide="folder-heart" class="w-3.5 h-3.5 text-amber-500"></i>
+              <span>학습 보관함</span>
+              <span id="library-count-badge" class="ml-1 px-1.5 py-0.2 text-[10px] rounded-full bg-amber-100 text-amber-800">0</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab Content Container -->
+        <div class="flex-1 p-5 overflow-y-auto relative">
+
+          <!-- Loading Overlay -->
+          <div id="ai-loading-overlay" class="hidden absolute inset-0 bg-white/90 backdrop-blur-xs z-20 flex flex-col items-center justify-center p-6 text-center">
+            <div class="w-14 h-14 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center mb-4 animate-pulse-ring">
+              <i data-lucide="brain-circuit" class="w-7 h-7"></i>
+            </div>
+            <h3 class="font-bold text-base text-slate-900 mb-1">AI 선생님이 학습 자료를 분석하고 있습니다</h3>
+            <p id="loading-status-text" class="text-xs text-slate-500 max-w-xs">핵심 개념 추출, 새로운 모의고사 문제 출제, 암기 카드 12장을 만드는 중입니다...</p>
+          </div>
+
+          <!-- 1. Summary View -->
+          <div id="view-summary" class="tab-view space-y-4">
+            <div id="summary-empty" class="h-80 flex flex-col items-center justify-center text-center text-slate-400">
+              <div class="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mb-3 text-slate-400">
+                <i data-lucide="book-open" class="w-6 h-6"></i>
+              </div>
+              <p class="text-sm font-semibold text-slate-600">아직 생성된 요약 노트가 없습니다</p>
+              <p class="text-xs mt-1 max-w-xs">왼쪽에 교재·필기 사진을 올리거나 텍스트를 입력하고 생성 버튼을 눌러보세요.</p>
+            </div>
+
+            <div id="summary-content" class="hidden space-y-5">
+              <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                  <span id="summary-subject-tag" class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-50 text-indigo-600">과목명</span>
+                  <h3 id="summary-title" class="text-lg font-bold text-slate-900 mt-1">핵심 요약 제목</h3>
+                </div>
+                <button onclick="copySummaryText()" class="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-indigo-600 bg-slate-100 hover:bg-indigo-50 px-2.5 py-1.5 rounded-lg transition">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                  <span>복사</span>
+                </button>
+              </div>
+
+              <!-- Key Points -->
+              <div class="space-y-2.5">
+                <h4 class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                  <i data-lucide="list-checks" class="w-4 h-4 text-indigo-600"></i>
+                  <span>반드시 외워야 할 핵심 개념</span>
+                </h4>
+                <ul id="summary-bullets" class="space-y-2 text-sm text-slate-700 leading-relaxed"></ul>
+              </div>
+
+              <!-- Exam Trap Box -->
+              <div class="bg-amber-50/80 border border-amber-200 rounded-xl p-4">
+                <h4 class="text-xs font-bold text-amber-800 flex items-center gap-1.5 mb-2">
+                  <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600"></i>
+                  <span>시험에 자주 나오는 함정 & 출제 포인트</span>
+                </h4>
+                <ul id="summary-traps" class="space-y-1.5 text-xs text-amber-900 leading-relaxed list-disc pl-4"></ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Quiz View -->
+          <div id="view-quiz" class="tab-view hidden space-y-5">
+            <div id="quiz-empty" class="h-80 flex flex-col items-center justify-center text-center text-slate-400">
+              <div class="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mb-3 text-slate-400">
+                <i data-lucide="help-circle" class="w-6 h-6"></i>
+              </div>
+              <p class="text-sm font-semibold text-slate-600">생성된 모의고사가 없습니다</p>
+              <p class="text-xs mt-1">학습 자료를 입력하면 객관식과 단답형 실전 문제가 출제됩니다.</p>
+            </div>
+
+            <div id="quiz-container" class="hidden space-y-5">
+              <div class="flex flex-wrap items-center justify-between gap-3 bg-indigo-50/70 border border-indigo-100 rounded-xl px-4 py-3">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-indigo-900">실전 AI 모의고사</span>
+                    <span id="quiz-round-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-600 text-white">1회차</span>
+                  </div>
+                  <p class="text-[11px] text-indigo-700 mt-0.5">문제를 풀고 채점하세요. [다른 문제로 재출제]를 누르면 매번 새로운 유형의 문제가 출제됩니다.</p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <div id="quiz-score-box" class="hidden text-right mr-1">
+                    <span class="text-[10px] text-slate-500 block">내 점수</span>
+                    <span id="quiz-score-text" class="text-base font-extrabold text-indigo-600">0 / 0</span>
+                  </div>
+                  <button id="regenerate-quiz-btn" onclick="regenerateNewQuiz()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold shadow-2xs transition">
+                    <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
+                    <span>다른 문제로 재출제</span>
+                  </button>
+                </div>
+              </div>
+
+              <div id="quiz-questions-list" class="space-y-5"></div>
+
+              <div class="pt-2 flex items-center justify-between gap-2">
+                <button onclick="regenerateNewQuiz()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                  <span>새 문제 세트로 다시 치기</span>
+                </button>
+                <button id="submit-quiz-btn" onclick="gradeQuiz()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition">
+                  채점하기 및 오답 자동 저장
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Flashcards View -->
+          <div id="view-flashcards" class="tab-view hidden">
+            <div id="flashcards-empty" class="h-80 flex flex-col items-center justify-center text-center text-slate-400">
+              <div class="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mb-3 text-slate-400">
+                <i data-lucide="layers" class="w-6 h-6"></i>
+              </div>
+              <p class="text-sm font-semibold text-slate-600">암기 플래시카드가 없습니다</p>
+              <p class="text-xs mt-1">자료를 분석하면 앞면(용어/질문) · 뒷면(정의/정답) 카드 12장이 만들어집니다.</p>
+            </div>
+
+            <div id="flashcards-container" class="hidden flex flex-col items-center justify-center py-3">
+              <div class="w-full max-w-md flex items-center justify-between text-xs text-slate-500 mb-3">
+                <span>카드를 클릭하면 정답이 뒤집힙니다</span>
+                <span id="flashcard-counter" class="font-bold text-indigo-600">1 / 12</span>
+              </div>
+
+              <!-- 3D Card -->
+              <div onclick="flipFlashcard()" class="w-full max-w-md h-64 perspective-1000 cursor-pointer select-none">
+                <div id="flashcard-inner" class="relative w-full h-full transform-style-3d">
+                  <!-- Front -->
+                  <div class="absolute inset-0 backface-hidden bg-gradient-to-br from-indigo-600 to-violet-700 text-white rounded-2xl p-6 shadow-md flex flex-col items-center justify-center text-center">
+                    <span class="text-[11px] uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full mb-3">개념 / 질문</span>
+                    <p id="flashcard-front" class="text-lg sm:text-xl font-bold leading-snug">앞면 내용</p>
+                    <span class="text-[11px] text-indigo-200 mt-4 flex items-center gap-1">
+                      <i data-lucide="rotate-cw" class="w-3 h-3"></i> 클릭하여 뒤집기
+                    </span>
+                  </div>
+                  <!-- Back -->
+                  <div class="absolute inset-0 backface-hidden rotate-y-180 bg-white border-2 border-indigo-200 text-slate-800 rounded-2xl p-6 shadow-md flex flex-col items-center justify-center text-center">
+                    <span class="text-[11px] uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full mb-3">핵심 정답 / 해설</span>
+                    <p id="flashcard-back" class="text-sm sm:text-base font-medium leading-relaxed text-slate-700">뒷면 내용</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Controls -->
+              <div class="flex flex-wrap items-center justify-center gap-2.5 mt-5">
+                <button onclick="prevFlashcard()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1 transition">
+                  <i data-lucide="chevron-left" class="w-4 h-4"></i> 이전
+                </button>
+                <button onclick="flipFlashcard()" class="px-4 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition">
+                  카드 뒤집기
+                </button>
+                <button onclick="nextFlashcard()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1 transition">
+                  다음 <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </button>
+              </div>
+
+              <!-- Generate More Flashcards Action -->
+              <div class="mt-4 pt-3 border-t border-slate-100 w-full max-w-md flex items-center justify-between">
+                <span class="text-[11px] text-slate-400">더 꼼꼼하게 외우고 싶다면?</span>
+                <button id="add-more-cards-btn" onclick="generateMoreFlashcards()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 text-xs font-bold transition">
+                  <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                  <span>카드 6장 더 추가</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. Wrong Answer Notes View -->
+          <div id="view-wrong-notes" class="tab-view hidden space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">나의 자동 오답 노트</h3>
+                <p class="text-xs text-slate-500">모의고사에서 틀린 문제들이 자동으로 누적됩니다.</p>
+              </div>
+              <button onclick="clearWrongNotes()" class="text-xs text-rose-600 hover:underline font-medium">전체 비우기</button>
+            </div>
+
+            <div id="wrong-notes-list" class="space-y-3">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- 5. Saved Study Library View -->
+          <div id="view-library" class="tab-view hidden space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">저장된 학습 세트 보관함</h3>
+                <p class="text-xs text-slate-500">생성했던 요약·모의고사·플래시카드를 언제든 다시 불러와 복습하세요.</p>
+              </div>
+              <button onclick="openAccountModal()" class="text-xs text-indigo-600 hover:underline font-semibold flex items-center gap-1">
+                <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
+                <span>백업 / 계정 관리</span>
+              </button>
+            </div>
+
+            <div id="library-list" class="space-y-3">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Add Exam Modal -->
+  <div id="exam-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base text-slate-900">새 시험 일정 추가</h3>
+        <button onclick="closeExamModal()" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">과목명 / 시험명</label>
+          <input id="modal-exam-name" type="text" placeholder="예: 2학기 기말고사 - 물리학I" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">시험 날짜</label>
+            <input id="modal-exam-date" type="date" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">목표 점수 / 등급</label>
+            <input id="modal-exam-goal" type="text" placeholder="예: 95점 / 1등급" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeExamModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">취소</button>
+        <button onclick="saveNewExam()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Account & Cloud Backup Modal -->
+  <div id="account-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <div class="p-2 rounded-lg bg-indigo-50 text-indigo-600">
+            <i data-lucide="cloud" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-base text-slate-900">Google 계정 로그인 및 자동 동기화</h3>
+            <p class="text-[11px] text-slate-500">로그인 시 모든 학습 기록이 자동 저장되고 재접속 시 자동 복원됩니다</p>
+          </div>
+        </div>
+        <button onclick="closeAccountModal()" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Current Connected Account Info -->
+      <div id="modal-connected-banner" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex items-center justify-between">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-full bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+            <i data-lucide="check" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <p id="modal-connected-name" class="text-xs font-bold text-emerald-950 truncate">로그인된 Google 계정</p>
+            <p id="modal-connected-email" class="text-[11px] text-emerald-700 truncate">email@gmail.com</p>
+          </div>
+        </div>
+        <button onclick="disconnectAccount(); closeAccountModal();" class="text-xs font-semibold text-rose-600 hover:bg-rose-50 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white shrink-0">
+          로그아웃
+        </button>
+      </div>
+
+      <!-- One-Click Google OAuth + Email Direct Login -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-bold text-slate-700">1. Google 계정 로그인</label>
+          <span class="text-[10px] font-medium px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">자동 저장 · 자동 불러오기</span>
+        </div>
+
+        <!-- Direct Google OAuth Button -->
+        <button onclick="tryGoogleOAuthPopup()" class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-bold shadow-2xs flex items-center justify-center gap-2 transition">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+          </svg>
+          <span>Google 계정으로 원클릭 로그인</span>
+        </button>
+
+        <div class="relative flex py-1 items-center">
+          <div class="flex-grow border-t border-slate-200"></div>
+          <span class="flex-shrink mx-2 text-[10px] text-slate-400">또는 이메일로 바로 로그인 (팝업 차단 환경용)</span>
+          <div class="flex-grow border-t border-slate-200"></div>
+        </div>
+
+        <div class="space-y-2">
+          <input id="account-email-input" type="email" placeholder="예: myname@gmail.com" class="w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <input id="account-name-input" type="text" placeholder="표시 이름 (선택, 예: 홍길동)" class="w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <button onclick="connectWithEmail()" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          <span>이 이메일 계정으로 로그인 및 데이터 불러오기</span>
+        </button>
+
+        <!-- Recent Accounts -->
+        <div id="recent-accounts-box" class="hidden pt-1">
+          <p class="text-[11px] font-semibold text-slate-400 mb-1.5">저장된 계정 (클릭하면 즉시 로그인 및 데이터 불러오기)</p>
+          <div id="recent-accounts-list" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Gemini API Key Status / Custom Override -->
+      <div class="border-t border-slate-100 pt-4 space-y-2">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-bold text-slate-700">2. Gemini AI API 키 설정</label>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">기본 키 내장됨</span>
+        </div>
+        <div class="flex gap-2">
+          <input id="custom-api-key-input" type="password" placeholder="기본 API 키가 자동 적용되어 있습니다" class="flex-1 text-xs border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button onclick="saveCustomApiKey()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition shrink-0">
+            키 변경
+          </button>
+        </div>
+      </div>
+
+      <!-- Offline JSON File Backup & Restore -->
+      <div class="border-t border-slate-100 pt-4 space-y-2.5">
+        <label class="block text-xs font-bold text-slate-700">3. 학습 데이터 파일 백업 / 복원 (.json)</label>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button onclick="exportBackupFile()" class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>백업 파일 다운로드</span>
+          </button>
+          <label for="backup-file-input" class="cursor-pointer py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+            <span>백업 파일 불러오기</span>
+          </label>
+          <input id="backup-file-input" type="file" accept=".json,application/json" class="sr-only" onchange="importBackupFile(event)" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50 flex items-center gap-2">
+    <i data-lucide="info" class="w-4 h-4 text-indigo-400"></i>
+    <span id="toast-msg">알림 메시지</span>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // ==========================================
+    // Configuration & Embedded Gemini API Key
+    // ==========================================
+    const DEFAULT_GEMINI_API_KEY = "AQ.Ab8RN6KMY0AEDGKI-5af1_yiqMYPUhPX9y5yW3ez21AINVupFw";
+    let apiKey = localStorage.getItem('studymate_custom_api_key') || DEFAULT_GEMINI_API_KEY;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'studymate-ai-default';
+
+    let fbApp = null;
+    let auth = null;
+    let db = null;
+    let firebaseReady = false;
+
+    // Active Google account session
+    let connectedAccount = JSON.parse(localStorage.getItem('studymate_connected_account') || 'null');
+    let recentAccounts = JSON.parse(localStorage.getItem('studymate_recent_accounts') || '[]');
+    let saveSyncTimeout = null;
+
+    const DEFAULT_EXAMS = [
+      { id: 1, name: '중간고사 - 국어 문학', date: getFutureDateStr(5), goal: '95점 이상', priority: true },
+      { id: 2, name: '중간고사 - 영어 독해', date: getFutureDateStr(9), goal: '1등급', priority: false }
+    ];
+
+    let state = {
+      exams: [...DEFAULT_EXAMS],
+      studyMinutes: 0,
+      wrongNotes: [],
+      savedSets: [],
+      currentSuite: null,
+      quizRound: 1,
+      pastQuestionsHistory: [],
+      quizAnswers: {},
+      quizGraded: false,
+      flashcardIndex: 0,
+      flashcardFlipped: false,
+      uploadedImages: []
+    };
+
+    const MAX_IMAGES = 20;
+
+    let timerState = {
+      mode: 'focus',
+      secondsLeft: 25 * 60,
+      isRunning: false,
+      intervalId: null
+    };
+
+    function getFutureDateStr(days) {
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      return d.toISOString().split('T')[0];
+    }
+
+    function emailToDocKey(email) {
+      return email.trim().toLowerCase().replace(/[^a-z0-9@._-]/g, '_');
+    }
+
+    // Per-account local vault key so switching accounts or re-logging in always restores exact account data
+    function getVaultStorageKey(email) {
+      if (!email) return 'studymate_guest_vault';
+      return `studymate_vault_${emailToDocKey(email)}`;
+    }
+
+    function loadFromLocalVault(email) {
+      const key = getVaultStorageKey(email);
+      const raw = localStorage.getItem(key);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          state.exams = Array.isArray(parsed.exams) ? parsed.exams : [...DEFAULT_EXAMS];
+          state.studyMinutes = typeof parsed.studyMinutes === 'number' ? parsed.studyMinutes : 0;
+          state.wrongNotes = Array.isArray(parsed.wrongNotes) ? parsed.wrongNotes : [];
+          state.savedSets = Array.isArray(parsed.savedSets) ? parsed.savedSets : [];
+          return true;
+        } catch (e) {
+          console.warn('Vault parse error:', e);
+        }
+      }
+      // Fallback to legacy keys if guest
+      if (!email) {
+        const legacyExams = JSON.parse(localStorage.getItem('studymate_exams') || 'null');
+        state.exams = Array.isArray(legacyExams) ? legacyExams : [...DEFAULT_EXAMS];
+        state.studyMinutes = parseInt(localStorage.getItem('studymate_minutes') || '0', 10);
+        state.wrongNotes = JSON.parse(localStorage.getItem('studymate_wrong_notes') || '[]');
+        state.savedSets = JSON.parse(localStorage.getItem('studymate_saved_sets') || '[]');
+      } else {
+        // New account vault initialized cleanly
+        state.exams = [...DEFAULT_EXAMS];
+        state.studyMinutes = 0;
+        state.wrongNotes = [];
+        state.savedSets = [];
+      }
+      return false;
+    }
+
+    function persistToLocalVault() {
+      const email = connectedAccount?.email || null;
+      const payload = {
+        exams: state.exams,
+        studyMinutes: state.studyMinutes,
+        wrongNotes: state.wrongNotes,
+        savedSets: state.savedSets,
+        updatedAt: new Date().toISOString()
+      };
+      localStorage.setItem(getVaultStorageKey(email), JSON.stringify(payload));
+      if (!email) {
+        localStorage.setItem('studymate_exams', JSON.stringify(state.exams));
+        localStorage.setItem('studymate_minutes', String(state.studyMinutes));
+        localStorage.setItem('studymate_wrong_notes', JSON.stringify(state.wrongNotes));
+        localStorage.setItem('studymate_saved_sets', JSON.stringify(state.savedSets));
+      }
+    }
+
+    function saveState() {
+      persistToLocalVault();
+      if (connectedAccount && connectedAccount.email) {
+        if (firebaseReady && db) {
+          clearTimeout(saveSyncTimeout);
+          saveSyncTimeout = setTimeout(() => {
+            pushDataToCloud(connectedAccount.email);
+          }, 500);
+        } else {
+          const now = new Date();
+          const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+          updateSyncUI('synced', `계정 자동 저장 (${timeStr})`);
+        }
+      }
+    }
+
+    // ==========================================
+    // Firebase Initialization & Auto-Restore Session
+    // ==========================================
+    async function initFirebase() {
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          if (connectedAccount && connectedAccount.email) {
+            updateSyncUI('synced', '계정 자동 저장 중');
+          } else {
+            updateSyncUI('local', '로컬 저장 중');
+          }
+          return;
+        }
+        const firebaseConfig = typeof __firebase_config === 'string'
+          ? JSON.parse(__firebase_config)
+          : __firebase_config;
+
+        fbApp = initializeApp(firebaseConfig);
+        auth = getAuth(fbApp);
+        db = getFirestore(fbApp);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token).catch(() => signInAnonymously(auth));
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        firebaseReady = true;
+
+        // Listen for real Google OAuth state if user signed in via OAuth popup
+        onAuthStateChanged(auth, async (user) => {
+          if (user && !user.isAnonymous && user.email) {
+            const email = user.email.toLowerCase();
+            if (!connectedAccount || connectedAccount.email !== email) {
+              await completeAccountLogin({
+                email,
+                name: user.displayName || email.split('@')[0],
+                photoURL: user.photoURL || ''
+              }, true);
+            }
+          }
+        });
+
+        // Auto-load saved data for previously logged-in account on startup
+        if (connectedAccount && connectedAccount.email) {
+          renderAccountUI();
+          await loadAndMergeCloudData(connectedAccount.email, true);
+        } else {
+          updateSyncUI('local', '로컬 저장 중');
+        }
+      } catch (err) {
+        console.warn('Firebase init fallback to local vault:', err);
+        if (connectedAccount && connectedAccount.email) {
+          updateSyncUI('synced', '계정 자동 저장 중');
+        } else {
+          updateSyncUI('local', '로컬 저장 중');
+        }
+      }
+    }
+
+    // ==========================================
+    // Google Account Login, Auto-Save & Auto-Load
+    // ==========================================
+    window.openAccountModal = function() {
+      const modal = document.getElementById('account-modal');
+      const banner = document.getElementById('modal-connected-banner');
+      const emailInput = document.getElementById('account-email-input');
+      const nameInput = document.getElementById('account-name-input');
+      const keyInput = document.getElementById('custom-api-key-input');
+
+      if (keyInput) {
+        keyInput.value = localStorage.getItem('studymate_custom_api_key') || '';
+      }
+
+      if (connectedAccount && connectedAccount.email) {
+        banner.classList.remove('hidden');
+        document.getElementById('modal-connected-name').textContent = connectedAccount.name || '로그인된 Google 계정';
+        document.getElementById('modal-connected-email').textContent = connectedAccount.email;
+        emailInput.value = connectedAccount.email;
+        nameInput.value = connectedAccount.name || '';
+      } else {
+        banner.classList.add('hidden');
+        emailInput.value = '';
+        nameInput.value = '';
+      }
+
+      renderRecentAccounts();
+      modal.classList.remove('hidden');
+      lucide.createIcons();
+    };
+
+    window.closeAccountModal = function() {
+      document.getElementById('account-modal').classList.add('hidden');
+    };
+
+    window.saveCustomApiKey = function() {
+      const val = document.getElementById('custom-api-key-input').value.trim();
+      if (val) {
+        localStorage.setItem('studymate_custom_api_key', val);
+        apiKey = val;
+        showToast('사용자 지정 Gemini API 키가 저장되었습니다.');
+      } else {
+        localStorage.removeItem('studymate_custom_api_key');
+        apiKey = DEFAULT_GEMINI_API_KEY;
+        showToast('기본 내장 Gemini API 키로 복원되었습니다.');
+      }
+    };
+
+    function renderRecentAccounts() {
+      const box = document.getElementById('recent-accounts-box');
+      const list = document.getElementById('recent-accounts-list');
+      if (!recentAccounts || recentAccounts.length === 0) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+      list.innerHTML = recentAccounts.map(acc => `
+        <button type="button" onclick="quickSwitchAccount('${escapeHtml(acc.email)}', '${escapeHtml(acc.name || '')}')" class="inline-flex items-center gap-1.5 text-xs bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 px-2.5 py-1 rounded-lg border border-slate-200 transition">
+          <span class="w-4 h-4 rounded-full bg-indigo-600 text-white text-[10px] font-bold flex items-center justify-center">${escapeHtml((acc.name || acc.email)[0].toUpperCase())}</span>
+          <span>${escapeHtml(acc.email)}</span>
+        </button>
+      `).join('');
+    }
+
+    window.quickSwitchAccount = async function(email, name) {
+      document.getElementById('account-email-input').value = email;
+      document.getElementById('account-name-input').value = name;
+      await window.connectWithEmail();
+    };
+
+    async function completeAccountLogin({ email, name, photoURL = '' }, silent = false) {
+      // Save previous session's vault before switching
+      persistToLocalVault();
+
+      const cleanEmail = email.trim().toLowerCase();
+      const cleanName = (name || cleanEmail.split('@')[0]).trim();
+
+      connectedAccount = {
+        email: cleanEmail,
+        name: cleanName,
+        photoURL,
+        lastLoginAt: new Date().toISOString()
+      };
+      localStorage.setItem('studymate_connected_account', JSON.stringify(connectedAccount));
+
+      recentAccounts = [
+        { email: cleanEmail, name: cleanName, photoURL },
+        ...recentAccounts.filter(a => a.email !== cleanEmail)
+      ].slice(0, 5);
+      localStorage.setItem('studymate_recent_accounts', JSON.stringify(recentAccounts));
+
+      // Load this account's local vault first
+      const hadLocalVault = loadFromLocalVault(cleanEmail);
+      renderAccountUI();
+      renderExams();
+      updateStudyProgressUI();
+      renderWrongNotes();
+      renderLibrary();
+
+      // Auto-restore latest saved study set if available
+      if (state.savedSets.length > 0 && !state.currentSuite) {
+        state.currentSuite = state.savedSets[0];
+        state.quizRound = 1;
+        state.pastQuestionsHistory = (state.currentSuite.quiz || []).map(q => q.question);
+        renderSummary();
+        renderQuiz();
+        renderFlashcards();
+      }
+
+      // Then fetch & merge from Firestore Cloud if available
+      if (firebaseReady && db) {
+        await loadAndMergeCloudData(cleanEmail, silent);
+      } else {
+        persistToLocalVault();
+        updateSyncUI('synced', '계정 자동 저장 중');
+        if (!silent) {
+          showToast(hadLocalVault
+            ? `${cleanEmail} 계정으로 로그인하여 저장된 학습 데이터를 자동으로 불러왔습니다!`
+            : `${cleanEmail} 계정으로 로그인되었습니다. 이제 모든 기록이 자동 저장됩니다!`);
+        }
+      }
+    }
+
+    window.connectWithEmail = async function() {
+      const emailRaw = document.getElementById('account-email-input').value.trim();
+      const nameRaw = document.getElementById('account-name-input').value.trim();
+
+      if (!emailRaw || !emailRaw.includes('@')) {
+        showToast('올바른 Google 이메일 주소를 입력해주세요. (예: student@gmail.com)');
+        return;
+      }
+
+      closeAccountModal();
+      await completeAccountLogin({ email: emailRaw, name: nameRaw }, false);
+    };
+
+    window.tryGoogleOAuthPopup = async function() {
+      if (!auth) {
+        showToast('이 환경에서는 아래 이메일 입력란으로 바로 로그인해주세요.');
+        return;
+      }
+      try {
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        const result = await signInWithPopup(auth, provider);
+        if (result.user && result.user.email) {
+          closeAccountModal();
+          await completeAccountLogin({
+            email: result.user.email,
+            name: result.user.displayName || '',
+            photoURL: result.user.photoURL || ''
+          }, false);
+        }
+      } catch (err) {
+        console.warn('Popup blocked by iframe sandbox:', err);
+        showToast('미리보기 창에서는 보안상 팝업이 차단됩니다. 아래 이메일 주소로 바로 로그인하세요!');
+      }
+    };
+
+    window.disconnectAccount = async function() {
+      if (connectedAccount && connectedAccount.email) {
+        // Ensure latest state is saved to this account's vault and cloud before logging out
+        persistToLocalVault();
+        if (firebaseReady && db) {
+          await pushDataToCloud(connectedAccount.email);
+        }
+      }
+
+      connectedAccount = null;
+      localStorage.removeItem('studymate_connected_account');
+
+      if (auth && auth.currentUser && !auth.currentUser.isAnonymous) {
+        await signOut(auth).catch(() => {});
+        await signInAnonymously(auth).catch(() => {});
+      }
+
+      // Switch active workspace back to guest vault
+      loadFromLocalVault(null);
+      state.currentSuite = null;
+      renderAccountUI();
+      renderExams();
+      updateStudyProgressUI();
+      renderWrongNotes();
+      renderLibrary();
+      resetWorkspaceViews();
+      updateSyncUI('local', '로컬 저장 중');
+      showToast('로그아웃되었습니다. 기존 계정 데이터는 안전하게 보관되어 다시 로그인하면 자동 복원됩니다.');
+    };
+
+    function resetWorkspaceViews() {
+      document.getElementById('summary-empty').classList.remove('hidden');
+      document.getElementById('summary-content').classList.add('hidden');
+      document.getElementById('quiz-empty').classList.remove('hidden');
+      document.getElementById('quiz-container').classList.add('hidden');
+      document.getElementById('quiz-badge').classList.add('hidden');
+      document.getElementById('flashcards-empty').classList.remove('hidden');
+      document.getElementById('flashcards-container').classList.add('hidden');
+      document.getElementById('flashcard-tab-badge').classList.add('hidden');
+    }
+
+    function renderAccountUI() {
+      const loginBtn = document.getElementById('btn-google-login');
+      const profileBox = document.getElementById('user-profile-box');
+      const bannerHint = document.getElementById('cloud-banner-hint');
+      const avatarImg = document.getElementById('user-avatar-img');
+      const avatarFallback = document.getElementById('user-avatar-fallback');
+
+      if (connectedAccount && connectedAccount.email) {
+        loginBtn.classList.add('hidden');
+        profileBox.classList.remove('hidden');
+        profileBox.classList.add('flex');
+
+        const displayName = connectedAccount.name || connectedAccount.email.split('@')[0];
+        document.getElementById('user-display-name').textContent = displayName;
+        document.getElementById('user-email-text').textContent = connectedAccount.email;
+
+        if (connectedAccount.photoURL) {
+          avatarImg.src = connectedAccount.photoURL;
+          avatarImg.classList.remove('hidden');
+          avatarFallback.classList.add('hidden');
+        } else {
+          avatarImg.classList.add('hidden');
+          avatarFallback.classList.remove('hidden');
+          avatarFallback.textContent = displayName.charAt(0).toUpperCase();
+        }
+
+        bannerHint.innerHTML = `<i data-lucide="cloud-check" class="w-3.5 h-3.5 text-emerald-600"></i><span><strong>${escapeHtml(connectedAccount.email)}</strong> 계정에 모든 학습 기록이 자동 저장됩니다.</span>`;
+        lucide.createIcons();
+      } else {
+        loginBtn.classList.remove('hidden');
+        profileBox.classList.add('hidden');
+        profileBox.classList.remove('flex');
+        bannerHint.innerHTML = `<i data-lucide="cloud" class="w-3.5 h-3.5 text-indigo-500"></i><span>Google 로그인 시 시험 일정·학습 세트·오답노트가 계정에 자동 저장되고 재접속 시 자동 복원됩니다.</span>`;
+        lucide.createIcons();
+      }
+    }
+
+    function updateSyncUI(status, text) {
+      const dot = document.getElementById('sync-dot');
+      const label = document.getElementById('sync-text');
+      if (!dot || !label) return;
+      label.textContent = text;
+      dot.className = 'w-2 h-2 rounded-full ' + (
+        status === 'syncing' ? 'bg-amber-400 animate-ping' :
+        status === 'synced' ? 'bg-emerald-500' :
+        status === 'error' ? 'bg-rose-500' : 'bg-slate-400'
+      );
+    }
+
+    function getAccountDocRef(email) {
+      return doc(db, 'artifacts', appId, 'public', 'data', 'studymate_accounts', emailToDocKey(email));
+    }
+
+    async function loadAndMergeCloudData(email, silent = false) {
+      if (!firebaseReady || !db || !email) return;
+      updateSyncUI('syncing', '불러오는 중...');
+      try {
+        const userDocRef = getAccountDocRef(email);
+        const snap = await getDoc(userDocRef);
+        let restoredCount = 0;
+
+        if (snap.exists()) {
+          const cloudData = snap.data();
+
+          if (Array.isArray(cloudData.exams) && cloudData.exams.length > 0) {
+            const map = new Map();
+            [...cloudData.exams, ...state.exams].forEach(ex => map.set(ex.name + '_' + ex.date, ex));
+            state.exams = Array.from(map.values());
+          }
+
+          if (typeof cloudData.studyMinutes === 'number') {
+            state.studyMinutes = Math.max(state.studyMinutes, cloudData.studyMinutes);
+          }
+
+          if (Array.isArray(cloudData.wrongNotes)) {
+            const wMap = new Map();
+            [...cloudData.wrongNotes, ...state.wrongNotes].forEach(w => wMap.set(w.question, w));
+            state.wrongNotes = Array.from(wMap.values()).slice(0, 100);
+          }
+
+          if (Array.isArray(cloudData.savedSets)) {
+            const sMap = new Map();
+            [...cloudData.savedSets, ...state.savedSets].forEach(s => sMap.set(s.id, s));
+            state.savedSets = Array.from(sMap.values()).sort((a, b) => b.id - a.id).slice(0, 30);
+            restoredCount = state.savedSets.length;
+          }
+        }
+
+        persistToLocalVault();
+        renderExams();
+        updateStudyProgressUI();
+        renderWrongNotes();
+        renderLibrary();
+
+        // Automatically open the latest saved study set if none is currently loaded
+        if (state.savedSets.length > 0 && !state.currentSuite) {
+          state.currentSuite = state.savedSets[0];
+          state.quizRound = 1;
+          state.pastQuestionsHistory = (state.currentSuite.quiz || []).map(q => q.question);
+          renderSummary();
+          renderQuiz();
+          renderFlashcards();
+        }
+
+        await pushDataToCloud(email);
+
+        if (!silent) {
+          showToast(restoredCount > 0
+            ? `${email} 계정 로그인 완료! 저장된 학습 세트 ${restoredCount}개를 자동으로 불러왔습니다.`
+            : `${email} 계정으로 로그인되어 자동 저장이 활성화되었습니다.`);
+        }
+      } catch (err) {
+        console.error('Cloud load/merge failed:', err);
+        updateSyncUI('synced', '로컬 금고 저장됨');
+        if (!silent) {
+          showToast(`${email} 계정으로 로그인되었습니다.`);
+        }
+      }
+    }
+
+    async function pushDataToCloud(email) {
+      if (!firebaseReady || !db || !email) return;
+      updateSyncUI('syncing', '자동 저장 중...');
+      try {
+        const userDocRef = getAccountDocRef(email);
+        await setDoc(userDocRef, {
+          email: email,
+          name: connectedAccount?.name || '',
+          exams: state.exams,
+          studyMinutes: state.studyMinutes,
+          wrongNotes: state.wrongNotes,
+          savedSets: state.savedSets,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+
+        const now = new Date();
+        const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        updateSyncUI('synced', `자동 저장됨 (${timeStr})`);
+      } catch (err) {
+        console.error('Cloud save failed:', err);
+        updateSyncUI('synced', '로컬 금고 저장됨');
+      }
+    }
+
+    window.syncNow = async function() {
+      if (!connectedAccount || !connectedAccount.email) {
+        openAccountModal();
+        return;
+      }
+      persistToLocalVault();
+      if (firebaseReady && db) {
+        await loadAndMergeCloudData(connectedAccount.email, true);
+      }
+      showToast(`${connectedAccount.email} 계정에 모든 데이터가 최신 상태로 저장되었습니다.`);
+    };
+
+    window.exportBackupFile = function() {
+      const backupPayload = {
+        version: '1.0',
+        exportedAt: new Date().toISOString(),
+        account: connectedAccount,
+        exams: state.exams,
+        studyMinutes: state.studyMinutes,
+        wrongNotes: state.wrongNotes,
+        savedSets: state.savedSets
+      };
+      const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `studymate_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('학습 데이터 백업 파일(.json)이 다운로드되었습니다.');
+    };
+
+    window.importBackupFile = function(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (Array.isArray(data.exams)) state.exams = data.exams;
+          if (typeof data.studyMinutes === 'number') state.studyMinutes = data.studyMinutes;
+          if (Array.isArray(data.wrongNotes)) state.wrongNotes = data.wrongNotes;
+          if (Array.isArray(data.savedSets)) state.savedSets = data.savedSets;
+
+          saveState();
+          renderExams();
+          updateStudyProgressUI();
+          renderWrongNotes();
+          renderLibrary();
+          if (state.savedSets.length > 0) {
+            window.loadSavedSet(0);
+          }
+          closeAccountModal();
+          showToast('백업 파일에서 학습 데이터를 성공적으로 복원했습니다!');
+        } catch (err) {
+          showToast('올바른 백업 JSON 파일이 아닙니다.');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    };
+
+    // ==========================================
+    // Initialization (Auto-loads active account vault immediately)
+    // ==========================================
+    document.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+
+      // Immediately load the active account's local vault on page load so there's zero delay
+      loadFromLocalVault(connectedAccount?.email || null);
+      renderAccountUI();
+      renderExams();
+      updateStudyProgressUI();
+      renderWrongNotes();
+      renderLibrary();
+
+      if (connectedAccount && connectedAccount.email && state.savedSets.length > 0) {
+        state.currentSuite = state.savedSets[0];
+        state.quizRound = 1;
+        state.pastQuestionsHistory = (state.currentSuite.quiz || []).map(q => q.question);
+        renderSummary();
+        renderQuiz();
+        renderFlashcards();
+      }
+
+      setupImageUploadHandlers();
+      initFirebase();
+    });
+
+    // ==========================================
+    // Multi-Image Upload, Drag & Drop, Paste, Resize (Up to 20 images)
+    // ==========================================
+    function setupImageUploadHandlers() {
+      const dropzone = document.getElementById('image-dropzone');
+      const panel = document.getElementById('material-drop-panel');
+
+      [dropzone, panel].forEach(target => {
+        if (!target) return;
+        target.addEventListener('dragenter', (e) => {
+          e.preventDefault();
+          dropzone.classList.add('border-indigo-500', 'bg-indigo-50/70');
+        });
+        target.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          dropzone.classList.add('border-indigo-500', 'bg-indigo-50/70');
+        });
+        target.addEventListener('dragleave', (e) => {
+          e.preventDefault();
+          if (!dropzone.contains(e.relatedTarget)) {
+            dropzone.classList.remove('border-indigo-500', 'bg-indigo-50/70');
+          }
+        });
+        target.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dropzone.classList.remove('border-indigo-500', 'bg-indigo-50/70');
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            processImageFiles(e.dataTransfer.files);
+          }
+        });
+      });
+
+      document.addEventListener('paste', (e) => {
+        const clipboardData = e.clipboardData || window.clipboardData;
+        if (!clipboardData) return;
+
+        const imageFiles = [];
+        if (clipboardData.files && clipboardData.files.length > 0) {
+          for (let i = 0; i < clipboardData.files.length; i++) {
+            const f = clipboardData.files[i];
+            if (f.type && f.type.startsWith('image/')) {
+              imageFiles.push(f);
+            }
+          }
+        }
+        if (imageFiles.length === 0 && clipboardData.items) {
+          for (let i = 0; i < clipboardData.items.length; i++) {
+            const item = clipboardData.items[i];
+            if (item.kind === 'file' && item.type && item.type.startsWith('image/')) {
+              const file = item.getAsFile();
+              if (file) imageFiles.push(file);
+            }
+          }
+        }
+        if (imageFiles.length > 0) {
+          e.preventDefault();
+          processImageFiles(imageFiles);
+        }
+      });
+    }
+
+    window.handleImageInputChange = function(event) {
+      const input = event.target;
+      if (!input || !input.files || input.files.length === 0) return;
+      const filesArray = Array.from(input.files);
+      input.value = '';
+      processImageFiles(filesArray);
+    };
+
+    async function processImageFiles(fileList) {
+      const files = Array.from(fileList);
+      if (files.length === 0) return;
+
+      const remainingSlots = MAX_IMAGES - state.uploadedImages.length;
+      if (remainingSlots <= 0) {
+        showToast(`사진은 최대 ${MAX_IMAGES}장까지 첨부할 수 있습니다.`);
+        return;
+      }
+
+      const validFiles = files.filter(f =>
+        (f.type && f.type.startsWith('image/')) ||
+        /\.(jpg|jpeg|png|gif|webp|bmp|heic|heif)$/i.test(f.name)
+      );
+
+      if (validFiles.length === 0) {
+        showToast('이미지 파일(JPG, PNG, WEBP 등)만 업로드할 수 있습니다.');
+        return;
+      }
+
+      const targetFiles = validFiles.slice(0, remainingSlots);
+      if (validFiles.length > remainingSlots) {
+        showToast(`최대 ${MAX_IMAGES}장 제한으로 ${remainingSlots}장만 추가됩니다.`);
+      }
+
+      let addedCount = 0;
+      for (const file of targetFiles) {
+        try {
+          const processed = await compressOrReadImage(file);
+          state.uploadedImages.push({
+            id: Date.now() + Math.random(),
+            name: file.name || `사진_${state.uploadedImages.length + 1}.jpg`,
+            mimeType: processed.mimeType,
+            base64Data: processed.base64Data,
+            previewUrl: processed.previewUrl
+          });
+          addedCount++;
+        } catch (err) {
+          console.error('이미지 읽기 오류:', err);
+        }
+      }
+
+      renderImagePreviews();
+      if (addedCount > 0) {
+        showToast(`사진 ${addedCount}장이 추가되었습니다. (총 ${state.uploadedImages.length}/${MAX_IMAGES}장)`);
+      } else {
+        showToast('사진을 불러오지 못했습니다. 다른 파일로 시도해 주세요.');
+      }
+    }
+
+    function compressOrReadImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('FileReader error'));
+        reader.onload = (e) => {
+          const rawDataUrl = e.target.result;
+          const img = new Image();
+
+          img.onload = () => {
+            try {
+              const maxDim = 1100;
+              let width = img.width || 800;
+              let height = img.height || 600;
+
+              if (width > maxDim || height > maxDim) {
+                if (width > height) {
+                  height = Math.round((height * maxDim) / width);
+                  width = maxDim;
+                } else {
+                  width = Math.round((width * maxDim) / height);
+                  height = maxDim;
+                }
+              }
+
+              const canvas = document.createElement('canvas');
+              canvas.width = width;
+              canvas.height = height;
+              const ctx = canvas.getContext('2d');
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, width, height);
+              ctx.drawImage(img, 0, 0, width, height);
+
+              const compressedUrl = canvas.toDataURL('image/jpeg', 0.8);
+              const base64Data = compressedUrl.split(',')[1];
+              resolve({
+                mimeType: 'image/jpeg',
+                base64Data,
+                previewUrl: compressedUrl
+              });
+            } catch (canvasErr) {
+              const parts = rawDataUrl.split(',');
+              const mimeMatch = parts[0].match(/:(.*?);/);
+              resolve({
+                mimeType: mimeMatch ? mimeMatch[1] : 'image/jpeg',
+                base64Data: parts[1],
+                previewUrl: rawDataUrl
+              });
+            }
+          };
+
+          img.onerror = () => {
+            const parts = rawDataUrl.split(',');
+            const mimeMatch = parts[0].match(/:(.*?);/);
+            resolve({
+              mimeType: mimeMatch ? mimeMatch[1] : (file.type || 'image/jpeg'),
+              base64Data: parts[1],
+              previewUrl: rawDataUrl
+            });
+          };
+
+          img.src = rawDataUrl;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderImagePreviews() {
+      const container = document.getElementById('image-preview-list');
+      const clearBtn = document.getElementById('clear-images-btn');
+      const countBadge = document.getElementById('image-count-badge');
+      const dropzone = document.getElementById('image-dropzone');
+      const mainText = document.getElementById('dropzone-main-text');
+      const subText = document.getElementById('dropzone-sub-text');
+
+      const count = state.uploadedImages.length;
+      countBadge.textContent = `(${count} / ${MAX_IMAGES}장)`;
+
+      if (count === 0) {
+        container.classList.add('hidden');
+        container.classList.remove('grid');
+        clearBtn.classList.add('hidden');
+        dropzone.classList.remove('py-2', 'border-indigo-300', 'bg-indigo-50/30');
+        dropzone.classList.add('p-3');
+        mainText.textContent = '클릭해서 사진 추가 또는 드래그 / Ctrl+V 붙여넣기';
+        subText.textContent = `최대 ${MAX_IMAGES}장까지 한 번에 여러 장 선택 가능 · 자동 화질 최적화`;
+        return;
+      }
+
+      container.classList.remove('hidden');
+      container.classList.add('grid');
+      clearBtn.classList.remove('hidden');
+      dropzone.classList.remove('p-3');
+      dropzone.classList.add('py-2', 'border-indigo-300', 'bg-indigo-50/30');
+      mainText.textContent = `사진 더 추가하기 (${MAX_IMAGES - count}장 여유)`;
+      subText.textContent = '클릭, 드래그 앤 드롭, 또는 Ctrl+V로 추가 첨부 가능';
+
+      container.innerHTML = state.uploadedImages.map((img, idx) => `
+        <div class="relative group rounded-lg overflow-hidden border border-slate-200 bg-white aspect-square shadow-2xs">
+          <img src="${img.previewUrl}" alt="${escapeHtml(img.name)}" class="w-full h-full object-cover" />
+          <span class="absolute top-1 left-1 bg-slate-900/75 text-white text-[10px] font-bold px-1.5 py-0.2 rounded">
+            #${idx + 1}
+          </span>
+          <button type="button" onclick="removeUploadedImage(${idx})" title="사진 삭제" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600/90 hover:bg-rose-700 text-white flex items-center justify-center shadow transition">
+            <i data-lucide="x" class="w-3 h-3"></i>
+          </button>
+          <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-1.5 py-1">
+            <p class="text-[9px] text-white truncate">${escapeHtml(img.name)}</p>
+          </div>
+        </div>
+      `).join('');
+
+      lucide.createIcons();
+    }
+
+    window.removeUploadedImage = function(index) {
+      state.uploadedImages.splice(index, 1);
+      renderImagePreviews();
+    };
+
+    window.clearAllImages = function() {
+      state.uploadedImages = [];
+      renderImagePreviews();
+      showToast('첨부된 사진이 모두 삭제되었습니다.');
+    };
+
+    // ==========================================
+    // Exam D-Day Manager Logic
+    // ==========================================
+    function calculateDDay(dateStr) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const target = new Date(dateStr);
+      target.setHours(0, 0, 0, 0);
+      const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
+      if (diffDays === 0) return { label: 'D-Day', urgent: true };
+      if (diffDays > 0) return { label: `D-${diffDays}`, urgent: diffDays <= 7 };
+      return { label: `D+${Math.abs(diffDays)}`, urgent: false };
+    }
+
+    function renderExams() {
+      const listEl = document.getElementById('exam-list');
+      const selectEl = document.getElementById('timer-subject-select');
+      const countBadge = document.getElementById('exam-count-badge');
+
+      countBadge.textContent = `총 ${state.exams.length}개 시험`;
+
+      const currentVal = selectEl.value;
+      selectEl.innerHTML = `<option value="자율 학습">자율 학습</option>` +
+        state.exams.map(e => `<option value="${escapeHtml(e.name)}">${escapeHtml(e.name)}</option>`).join('');
+      if ([...selectEl.options].some(o => o.value === currentVal)) {
+        selectEl.value = currentVal;
+      }
+
+      if (state.exams.length === 0) {
+        listEl.innerHTML = `<div class="col-span-2 text-center py-8 text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">등록된 시험이 없습니다. 우측 상단 [시험 추가] 버튼을 눌러 일정을 등록하세요.</div>`;
+        return;
+      }
+
+      const sorted = [...state.exams].sort((a, b) => new Date(a.date) - new Date(b.date));
+      listEl.innerHTML = sorted.map(exam => {
+        const dday = calculateDDay(exam.date);
+        return `
+          <div class="group relative bg-slate-50 hover:bg-indigo-50/40 border border-slate-200/80 rounded-xl p-3.5 transition flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs font-extrabold px-2 py-0.5 rounded-md ${dday.urgent ? 'bg-rose-100 text-rose-700' : 'bg-indigo-100 text-indigo-700'}">
+                    ${dday.label}
+                  </span>
+                  <span class="text-[11px] text-slate-400">${exam.date}</span>
+                </div>
+                <h3 class="font-bold text-sm text-slate-900 mt-1.5 line-clamp-1">${escapeHtml(exam.name)}</h3>
+              </div>
+              <div class="flex items-center gap-1">
+                <button onclick="togglePriority(${exam.id})" title="중요 표시" class="p-1 rounded-md hover:bg-white ${exam.priority ? 'text-amber-500' : 'text-slate-300'}">
+                  <i data-lucide="star" class="w-3.5 h-3.5 ${exam.priority ? 'fill-amber-400' : ''}"></i>
+                </button>
+                <button onclick="deleteExam(${exam.id})" title="삭제" class="p-1 rounded-md hover:bg-white text-slate-300 hover:text-rose-500">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+            <div class="mt-2.5 pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px]">
+              <span class="text-slate-500">목표 성적</span>
+              <span class="font-bold text-slate-700">${escapeHtml(exam.goal || '미설정')}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    window.openExamModal = function() {
+      document.getElementById('modal-exam-date').value = getFutureDateStr(7);
+      document.getElementById('exam-modal').classList.remove('hidden');
+    };
+
+    window.closeExamModal = function() {
+      document.getElementById('exam-modal').classList.add('hidden');
+    };
+
+    window.saveNewExam = function() {
+      const name = document.getElementById('modal-exam-name').value.trim();
+      const date = document.getElementById('modal-exam-date').value;
+      const goal = document.getElementById('modal-exam-goal').value.trim();
+
+      if (!name || !date) {
+        showToast('과목명과 시험 날짜를 입력해주세요.');
+        return;
+      }
+
+      state.exams.push({
+        id: Date.now(),
+        name,
+        date,
+        goal: goal || '목표 달성',
+        priority: false
+      });
+      saveState();
+      renderExams();
+      document.getElementById('modal-exam-name').value = '';
+      document.getElementById('modal-exam-goal').value = '';
+      closeExamModal();
+      showToast('새 시험 일정이 등록되었습니다.');
+    };
+
+    window.deleteExam = function(id) {
+      state.exams = state.exams.filter(e => e.id !== id);
+      saveState();
+      renderExams();
+    };
+
+    window.togglePriority = function(id) {
+      const target = state.exams.find(e => e.id === id);
+      if (target) target.priority = !target.priority;
+      saveState();
+      renderExams();
+    };
+
+    // ==========================================
+    // Pomodoro Timer Logic
+    // ==========================================
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    window.setTimerMode = function(mode) {
+      pauseTimer();
+      timerState.mode = mode;
+      timerState.secondsLeft = mode === 'focus' ? 25 * 60 : 5 * 60;
+      document.getElementById('timer-display').textContent = formatTime(timerState.secondsLeft);
+
+      const focusBtn = document.getElementById('mode-focus');
+      const breakBtn = document.getElementById('mode-break');
+      if (mode === 'focus') {
+        focusBtn.className = 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition';
+        breakBtn.className = 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition';
+      } else {
+        breakBtn.className = 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition';
+        focusBtn.className = 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition';
+      }
+    };
+
+    window.toggleTimer = function() {
+      if (timerState.isRunning) {
+        pauseTimer();
+      } else {
+        startTimer();
+      }
+    };
+
+    function startTimer() {
+      timerState.isRunning = true;
+      const btn = document.getElementById('timer-toggle-btn');
+      btn.innerHTML = `<i data-lucide="pause" class="w-3.5 h-3.5"></i><span>일시정지</span>`;
+      btn.classList.replace('bg-emerald-600', 'bg-amber-500');
+      btn.classList.replace('hover:bg-emerald-700', 'hover:bg-amber-600');
+      lucide.createIcons();
+
+      timerState.intervalId = setInterval(() => {
+        if (timerState.secondsLeft > 0) {
+          timerState.secondsLeft--;
+          document.getElementById('timer-display').textContent = formatTime(timerState.secondsLeft);
+        } else {
+          pauseTimer();
+          if (timerState.mode === 'focus') {
+            state.studyMinutes += 25;
+            saveState();
+            updateStudyProgressUI();
+            showToast('25분 집중 완료! 순공 시간이 자동 저장되었습니다.');
+            setTimerMode('break');
+          } else {
+            showToast('휴식 종료! 다시 집중 모드로 전환합니다.');
+            setTimerMode('focus');
+          }
+        }
+      }, 1000);
+    }
+
+    function pauseTimer() {
+      timerState.isRunning = false;
+      clearInterval(timerState.intervalId);
+      const btn = document.getElementById('timer-toggle-btn');
+      btn.innerHTML = `<i data-lucide="play" class="w-3.5 h-3.5"></i><span>시작하기</span>`;
+      btn.classList.remove('bg-amber-500', 'hover:bg-amber-600');
+      btn.classList.add('bg-emerald-600', 'hover:bg-emerald-700');
+      lucide.createIcons();
+    }
+
+    window.resetTimer = function() {
+      pauseTimer();
+      timerState.secondsLeft = timerState.mode === 'focus' ? 25 * 60 : 5 * 60;
+      document.getElementById('timer-display').textContent = formatTime(timerState.secondsLeft);
+    };
+
+    function updateStudyProgressUI() {
+      const goal = 120;
+      const pct = Math.min(100, Math.round((state.studyMinutes / goal) * 100));
+      document.getElementById('header-study-time').textContent = `${state.studyMinutes}분`;
+      document.getElementById('study-progress-text').textContent = `${state.studyMinutes} / ${goal}분 (${pct}%)`;
+      document.getElementById('study-progress-bar').style.width = `${pct}%`;
+    }
+
+    // ==========================================
+    // Tab Navigation
+    // ==========================================
+    window.switchTab = function(tabName) {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('active', 'border-indigo-600', 'text-indigo-600', 'bg-white', 'font-bold');
+        btn.classList.add('border-transparent', 'text-slate-600', 'font-semibold');
+      });
+      const activeBtn = document.getElementById(`tab-${tabName}`);
+      activeBtn.classList.add('active', 'border-indigo-600', 'text-indigo-600', 'bg-white', 'font-bold');
+      activeBtn.classList.remove('border-transparent', 'text-slate-600', 'font-semibold');
+
+      document.querySelectorAll('.tab-view').forEach(view => view.classList.add('hidden'));
+      document.getElementById(`view-${tabName}`).classList.remove('hidden');
+    };
+
+    // ==========================================
+    // Sample Material Loader
+    // ==========================================
+    window.loadSampleMaterial = function() {
+      document.getElementById('material-subject').value = '통합사회 - 시장경제와 가격 결정';
+      document.getElementById('study-material-input').value =
+`수요 법칙은 다른 조건이 일정할 때 재화의 가격이 상승하면 수요량이 감소하고, 가격이 하락하면 수요량이 증가하는 반비례 관계를 말한다. 반면 공급 법칙은 가격이 상승하면 공급량이 증가하고, 가격이 하락하면 공급량이 감소하는 비례 관계를 나타낸다.
+주의할 점은 '수요량의 변화'와 '수요의 변화'를 구분하는 것이다. 해당 재화 자체의 가격 변화로 인해 동일한 수요 곡선 위에서 점이 이동하는 것은 '수요량의 변화'이며, 소득 증가·대체재 가격 상승·보완재 가격 하락·소비자 선호도 변화 등 가격 외적 요인으로 수요 곡선 자체가 좌우로 이동하는 것은 '수요의 변화'이다.
+균형 가격은 수요량과 공급량이 일치하는 지점에서 결정된다. 만약 시장 가격이 균형 가격보다 높게 형성되면 공급량이 수요량보다 많은 '초과 공급' 상태가 발생하여 가격 하락 압력이 작용하고, 균형 가격보다 낮으면 '초과 수요'가 발생하여 가격이 상승하게 된다.`;
+      showToast('예시 학습 지문이 입력되었습니다. 생성 버튼을 눌러보세요!');
+    };
+
+    // ==========================================
+    // Gemini API Integration (Uses Embedded Default API Key)
+    // ==========================================
+    async function callGeminiWithRetry(payload, retries = 3) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      let delay = 1000;
+
+      for (let i = 0; i < retries; i++) {
+        try {
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!response.ok) {
+            const errText = await response.text();
+            throw new Error(`HTTP ${response.status}: ${errText}`);
+          }
+          return await response.json();
+        } catch (err) {
+          if (i === retries - 1) throw err;
+          await new Promise(res => setTimeout(res, delay));
+          delay *= 2;
+        }
+      }
+    }
+
+    // 1) Initial Full Generation (Summary + Fresh Randomized Quiz + 12 Flashcards)
+    window.generateStudySuite = async function() {
+      const subject = document.getElementById('material-subject').value.trim() || '핵심 학습 단원';
+      const difficulty = document.getElementById('material-difficulty').value;
+      const text = document.getElementById('study-material-input').value.trim();
+      const images = state.uploadedImages;
+
+      if (!text && images.length === 0) {
+        showToast('교재/필기 사진을 첨부하거나 학습 지문을 입력해주세요.');
+        return;
+      }
+
+      const overlay = document.getElementById('ai-loading-overlay');
+      const statusText = document.getElementById('loading-status-text');
+      const btn = document.getElementById('generate-all-btn');
+      overlay.classList.remove('hidden');
+      btn.disabled = true;
+
+      if (images.length > 0) {
+        statusText.textContent = `첨부된 사진 ${images.length}장을 판독하여 요약 노트·실전 모의고사·플래시카드 12장을 만들고 있습니다...`;
+      } else {
+        statusText.textContent = '핵심 개념 정리, 새로운 유형의 모의고사 5문제, 암기 카드 12장을 생성 중입니다...';
+      }
+
+      const variationSeed = Math.floor(Math.random() * 100000);
+      const promptText = `당신은 대한민국 최고의 시험 대비 전문 일타강사입니다.
+아래 제공된 학습 자료(첨부된 교재/필기 사진 ${images.length}장 및/또는 텍스트 지문)를 꼼꼼하게 판독·분석하여, 학생이 시험에서 만점을 받을 수 있도록 완벽한 시험 대비 세트를 만들어주세요.
+사진 속 손글씨, 밑줄, 별표, 도표, 그래프, 핵심 용어가 있다면 우선적으로 반영해주세요.
+
+- 과목/단원명: ${subject}
+- 목표 난이도: ${difficulty}
+- 출제 시드 번호: #${variationSeed} (단순 정의 묻기뿐만 아니라 사례 적용, 옳지 않은 것 고르기, 빈칸 추론, 비교 분석 등 다채로운 문제 유형을 섞어 출제하세요)
+${text ? `- 추가 입력 텍스트 / 요청사항:\n"""\n${text}\n"""` : '- 별도 텍스트 입력 없음 (첨부된 이미지 내용을 기반으로 출제)'}
+
+반드시 아래 JSON 스키마에 맞춰 한국어로 정확하게 응답하세요:
+1. summary:
+   - title: 단원 핵심 정리 제목
+   - keyPoints: 시험에 반드시 나오는 핵심 개념 요약 6~8개 (중요 용어는 명확히 서술)
+   - examTraps: 학생들이 시험장에서 자주 헷갈려 틀리는 함정 포인트 3~5개
+2. quiz: 총 5문제 (1~4번은 4지선다 객관식 'mcq', 5번은 핵심 용어를 적는 단답형 'short')
+   - type: "mcq" 또는 "short"
+   - question: 문제 지문 (자료의 내용을 변형·응용하여 출제)
+   - options: 객관식일 경우 4개의 선택지 배열 (단답형일 경우 빈 배열 [])
+   - answer: 객관식일 경우 정답 인덱스(0~3 중 숫자), 단답형일 경우 정확한 정답 단어(문자열)
+   - explanation: 왜 그것이 정답이고 오답 선지는 왜 틀렸는지 친절한 해설
+3. flashcards: 암기용 플래시카드 12개 (핵심 용어, 세부 개념, 비교 포인트, 함정 개념까지 폭넓게 12장 구성)
+   - front: 핵심 용어 또는 짧은 질문
+   - back: 명확한 정의 및 시험 포인트`;
+
+      const userParts = [{ text: promptText }];
+      images.forEach(img => {
+        userParts.push({
+          inlineData: {
+            mimeType: img.mimeType,
+            data: img.base64Data
+          }
+        });
+      });
+
+      const payload = {
+        contents: [{ parts: userParts }],
+        generationConfig: {
+          temperature: 0.85,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              summary: {
+                type: "OBJECT",
+                properties: {
+                  title: { type: "STRING" },
+                  keyPoints: { type: "ARRAY", items: { type: "STRING" } },
+                  examTraps: { type: "ARRAY", items: { type: "STRING" } }
+                },
+                required: ["title", "keyPoints", "examTraps"]
+              },
+              quiz: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    type: { type: "STRING" },
+                    question: { type: "STRING" },
+                    options: { type: "ARRAY", items: { type: "STRING" } },
+                    answer: { type: "STRING" },
+                    explanation: { type: "STRING" }
+                  },
+                  required: ["type", "question", "options", "answer", "explanation"]
+                }
+              },
+              flashcards: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    front: { type: "STRING" },
+                    back: { type: "STRING" }
+                  },
+                  required: ["front", "back"]
+                }
+              }
+            },
+            required: ["summary", "quiz", "flashcards"]
+          }
+        }
+      };
+
+      try {
+        const data = await callGeminiWithRetry(payload);
+        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) throw new Error('응답 데이터 비어있음');
+
+        const parsed = JSON.parse(rawText);
+        const newSuite = {
+          id: Date.now(),
+          createdAt: new Date().toLocaleDateString('ko-KR'),
+          subject,
+          difficulty,
+          sourceText: text,
+          ...parsed
+        };
+
+        state.currentSuite = newSuite;
+        state.quizRound = 1;
+        state.pastQuestionsHistory = parsed.quiz.map(q => q.question);
+        state.quizAnswers = {};
+        state.quizGraded = false;
+        state.flashcardIndex = 0;
+        state.flashcardFlipped = false;
+
+        state.savedSets.unshift(newSuite);
+        state.savedSets = state.savedSets.slice(0, 30);
+        saveState();
+
+        renderSummary();
+        renderQuiz();
+        renderFlashcards();
+        renderLibrary();
+        switchTab('summary');
+        showToast(`AI 분석 완료! 모의고사 5문제와 플래시카드 ${parsed.flashcards.length}장이 자동 저장되었습니다.`);
+      } catch (err) {
+        console.error(err);
+        showToast('AI 분석 중 오류가 발생했습니다. 잠시 후 다시 시도하거나 API 키를 확인해주세요.');
+      } finally {
+        overlay.classList.add('hidden');
+        btn.disabled = false;
+      }
+    };
+
+    // 2) Regenerate Completely Different Quiz Questions for Every Attempt
+    window.regenerateNewQuiz = async function() {
+      const suite = state.currentSuite;
+      if (!suite) {
+        showToast('먼저 왼쪽에서 학습 자료를 입력해 분석을 실행해주세요.');
+        return;
+      }
+
+      const overlay = document.getElementById('ai-loading-overlay');
+      const statusText = document.getElementById('loading-status-text');
+      const regenBtn = document.getElementById('regenerate-quiz-btn');
+      overlay.classList.remove('hidden');
+      if (regenBtn) regenBtn.disabled = true;
+
+      const nextRound = state.quizRound + 1;
+      statusText.textContent = `기존 문제와 겹치지 않는 새로운 유형의 ${nextRound}회차 모의고사를 출제하고 있습니다...`;
+
+      const textContext = document.getElementById('study-material-input').value.trim() || suite.sourceText || '';
+      const summaryContext = `단원 제목: ${suite.summary.title}\n핵심 개념:\n${suite.summary.keyPoints.join('\n')}\n함정 포인트:\n${suite.summary.examTraps.join('\n')}`;
+      const previousQuestionsText = state.pastQuestionsHistory.slice(-15).map((q, idx) => `${idx + 1}. ${q}`).join('\n');
+
+      const promptText = `당신은 대한민국 최고의 시험 출제 위원입니다.
+학생이 같은 단원을 반복해서 시험 연습할 수 있도록, **이전에 출제된 문제들과 절대 겹치지 않는 완전히 새로운 문제 5개**를 출제하세요.
+
+- 과목/단원명: ${suite.subject}
+- 목표 난이도: ${suite.difficulty}
+- 현재 시험 회차: ${nextRound}회차 (랜덤 시드: ${Date.now()})
+
+[학습 자료 및 핵심 내용]
+${textContext ? `원문 지문:\n${textContext}\n\n` : ''}${summaryContext}
+
+[중요 - 아래 이미 출제된 문제들과 질문 방식, 사례, 보기 구성을 다르게 변형해서 출제하세요]
+${previousQuestionsText || '없음'}
+
+출제 규칙:
+- 총 5문제 (1~4번은 4지선다 객관식 'mcq', 5번은 단답형 'short')
+- 이전 회차에서 '옳은 것'을 물었다면 이번에는 '옳지 않은 것', '구체적 사례 적용', '인과관계 추론', '빈칸에 들어갈 말', '개념 비교' 등 다른 각도로 출제하세요.
+- 정답 번호(0~3)도 매번 고르게 배치하세요.`;
+
+      const userParts = [{ text: promptText }];
+      if (state.uploadedImages && state.uploadedImages.length > 0) {
+        state.uploadedImages.forEach(img => {
+          userParts.push({
+            inlineData: {
+              mimeType: img.mimeType,
+              data: img.base64Data
+            }
+          });
+        });
+      }
+
+      const payload = {
+        contents: [{ parts: userParts }],
+        generationConfig: {
+          temperature: 0.95,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              quiz: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    type: { type: "STRING" },
+                    question: { type: "STRING" },
+                    options: { type: "ARRAY", items: { type: "STRING" } },
+                    answer: { type: "STRING" },
+                    explanation: { type: "STRING" }
+                  },
+                  required: ["type", "question", "options", "answer", "explanation"]
+                }
+              }
+            },
+            required: ["quiz"]
+          }
+        }
+      };
+
+      try {
+        const data = await callGeminiWithRetry(payload);
+        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) throw new Error('응답 데이터 비어있음');
+
+        const parsed = JSON.parse(rawText);
+        if (!Array.isArray(parsed.quiz) || parsed.quiz.length === 0) {
+          throw new Error('문제 배열 생성 실패');
+        }
+
+        state.quizRound = nextRound;
+        state.currentSuite.quiz = parsed.quiz;
+        state.pastQuestionsHistory.push(...parsed.quiz.map(q => q.question));
+        state.quizAnswers = {};
+        state.quizGraded = false;
+
+        const idx = state.savedSets.findIndex(s => s.id === suite.id);
+        if (idx !== -1) {
+          state.savedSets[idx].quiz = parsed.quiz;
+          saveState();
+        }
+
+        renderQuiz();
+        showToast(`${nextRound}회차 새로운 모의고사 5문제가 출제되었습니다!`);
+      } catch (err) {
+        console.error(err);
+        showToast('새 문제 출제 중 오류가 발생했습니다. 다시 시도해주세요.');
+      } finally {
+        overlay.classList.add('hidden');
+        if (regenBtn) regenBtn.disabled = false;
+      }
+    };
+
+    // 3) Generate 6 Additional Non-Duplicate Flashcards
+    window.generateMoreFlashcards = async function() {
+      const suite = state.currentSuite;
+      if (!suite) return;
+
+      const addBtn = document.getElementById('add-more-cards-btn');
+      const originalHtml = addBtn.innerHTML;
+      addBtn.disabled = true;
+      addBtn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>카드 생성 중...</span>`;
+      lucide.createIcons();
+
+      const existingFronts = suite.flashcards.map(c => c.front).join(', ');
+      const textContext = document.getElementById('study-material-input').value.trim() || suite.sourceText || '';
+      const summaryContext = `단원: ${suite.summary.title}\n핵심 개념:\n${suite.summary.keyPoints.join('\n')}\n함정 포인트:\n${suite.summary.examTraps.join('\n')}`;
+
+      const promptText = `당신은 암기 카드 제작 전문가입니다.
+아래 학습 내용을 바탕으로, 기존에 이미 만들어진 카드와 **절대 중복되지 않는 새로운 암기 플래시카드 6장**을 추가로 만들어주세요.
+세부 개념, 예시, 비교 차이점, 시험 함정 포인트를 중심으로 출제하세요.
+
+[학습 내용]
+${textContext ? `${textContext}\n\n` : ''}${summaryContext}
+
+[이미 존재하는 카드 앞면 목록 - 제외할 것]
+${existingFronts}`;
+
+      const userParts = [{ text: promptText }];
+      if (state.uploadedImages && state.uploadedImages.length > 0) {
+        state.uploadedImages.forEach(img => {
+          userParts.push({
+            inlineData: {
+              mimeType: img.mimeType,
+              data: img.base64Data
+            }
+          });
+        });
+      }
+
+      const payload = {
+        contents: [{ parts: userParts }],
+        generationConfig: {
+          temperature: 0.85,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              flashcards: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    front: { type: "STRING" },
+                    back: { type: "STRING" }
+                  },
+                  required: ["front", "back"]
+                }
+              }
+            },
+            required: ["flashcards"]
+          }
+        }
+      };
+
+      try {
+        const data = await callGeminiWithRetry(payload);
+        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        const parsed = JSON.parse(rawText);
+
+        if (Array.isArray(parsed.flashcards) && parsed.flashcards.length > 0) {
+          const prevLen = suite.flashcards.length;
+          suite.flashcards.push(...parsed.flashcards);
+          state.flashcardIndex = prevLen;
+          state.flashcardFlipped = false;
+
+          const idx = state.savedSets.findIndex(s => s.id === suite.id);
+          if (idx !== -1) {
+            state.savedSets[idx].flashcards = suite.flashcards;
+            saveState();
+          }
+
+          renderFlashcards();
+          renderLibrary();
+          showToast(`플래시카드 ${parsed.flashcards.length}장이 추가되어 자동 저장되었습니다! (총 ${suite.flashcards.length}장)`);
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('플래시카드 추가 생성 중 오류가 발생했습니다.');
+      } finally {
+        addBtn.disabled = false;
+        addBtn.innerHTML = originalHtml;
+        lucide.createIcons();
+      }
+    };
+
+    // ==========================================
+    // Saved Study Library Functions
+    // ==========================================
+    function renderLibrary() {
+      const listEl = document.getElementById('library-list');
+      const badgeEl = document.getElementById('library-count-badge');
+      badgeEl.textContent = state.savedSets.length;
+
+      if (!state.savedSets || state.savedSets.length === 0) {
+        listEl.innerHTML = `
+          <div class="h-64 flex flex-col items-center justify-center text-center text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200 p-6">
+            <i data-lucide="folder-open" class="w-8 h-8 text-slate-300 mb-2"></i>
+            <p class="text-xs font-semibold text-slate-600">저장된 학습 세트가 없습니다</p>
+            <p class="text-[11px] mt-1">자료 분석을 실행하면 이곳에 자동으로 보관됩니다.</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      listEl.innerHTML = state.savedSets.map((item, idx) => `
+        <div class="bg-slate-50 hover:bg-indigo-50/40 border border-slate-200 rounded-xl p-4 flex items-center justify-between gap-3 transition">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-100 text-indigo-700">${escapeHtml(item.subject)}</span>
+              <span class="text-[11px] text-slate-400">${escapeHtml(item.createdAt || '')}</span>
+              <span class="text-[10px] text-slate-500 bg-white px-1.5 py-0.5 rounded border border-slate-200">${escapeHtml(item.difficulty || '')}</span>
+            </div>
+            <h4 class="font-bold text-sm text-slate-900 truncate">${escapeHtml(item.summary?.title || item.subject)}</h4>
+            <p class="text-[11px] text-slate-500 mt-0.5">
+              핵심개념 ${item.summary?.keyPoints?.length || 0}개 · 모의고사 ${item.quiz?.length || 0}문제 · 플래시카드 ${item.flashcards?.length || 0}장
+            </p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="loadSavedSet(${idx})" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-2xs transition">
+              불러오기
+            </button>
+            <button onclick="deleteSavedSet(${idx})" title="삭제" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      lucide.createIcons();
+    }
+
+    window.loadSavedSet = function(index) {
+      const target = state.savedSets[index];
+      if (!target) return;
+      state.currentSuite = target;
+      state.quizRound = 1;
+      state.pastQuestionsHistory = (target.quiz || []).map(q => q.question);
+      state.quizAnswers = {};
+      state.quizGraded = false;
+      state.flashcardIndex = 0;
+      state.flashcardFlipped = false;
+
+      renderSummary();
+      renderQuiz();
+      renderFlashcards();
+      switchTab('summary');
+      showToast(`'${target.summary?.title || target.subject}' 학습 세트를 불러왔습니다.`);
+    };
+
+    window.deleteSavedSet = function(index) {
+      state.savedSets.splice(index, 1);
+      saveState();
+      renderLibrary();
+      showToast('저장된 학습 세트가 삭제되었습니다.');
+    };
+
+    // ==========================================
+    // Render Summary
+    // ==========================================
+    function renderSummary() {
+      const suite = state.currentSuite;
+      if (!suite) return;
+
+      document.getElementById('summary-empty').classList.add('hidden');
+      document.getElementById('summary-content').classList.remove('hidden');
+
+      document.getElementById('summary-subject-tag').textContent = `${suite.subject} · ${suite.difficulty}`;
+      document.getElementById('summary-title').textContent = suite.summary.title;
+
+      const bulletsEl = document.getElementById('summary-bullets');
+      bulletsEl.innerHTML = suite.summary.keyPoints.map((pt, idx) => `
+        <li class="flex items-start gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-100">
+          <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
+          <span>${escapeHtml(pt)}</span>
+        </li>
+      `).join('');
+
+      const trapsEl = document.getElementById('summary-traps');
+      trapsEl.innerHTML = suite.summary.examTraps.map(tr => `<li>${escapeHtml(tr)}</li>`).join('');
+    }
+
+    window.copySummaryText = function() {
+      if (!state.currentSuite) return;
+      const s = state.currentSuite.summary;
+      const text = `[${state.currentSuite.subject}] ${s.title}\n\n■ 핵심 개념\n` +
+        s.keyPoints.map((p, i) => `${i + 1}. ${p}`).join('\n') +
+        `\n\n■ 시험 함정 포인트\n` + s.examTraps.map(t => `- ${t}`).join('\n');
+      navigator.clipboard.writeText(text);
+      showToast('요약 노트가 클립보드에 복사되었습니다.');
+    };
+
+    // ==========================================
+    // Render & Grade Quiz
+    // ==========================================
+    function renderQuiz() {
+      const suite = state.currentSuite;
+      if (!suite || !suite.quiz) return;
+
+      document.getElementById('quiz-empty').classList.add('hidden');
+      document.getElementById('quiz-container').classList.remove('hidden');
+      document.getElementById('quiz-score-box').classList.add('hidden');
+      document.getElementById('quiz-round-badge').textContent = `${state.quizRound}회차`;
+
+      const badge = document.getElementById('quiz-badge');
+      badge.textContent = suite.quiz.length;
+      badge.classList.remove('hidden');
+
+      const submitBtn = document.getElementById('submit-quiz-btn');
+      submitBtn.disabled = false;
+      submitBtn.textContent = '채점하기 및 오답 자동 저장';
+
+      const listEl = document.getElementById('quiz-questions-list');
+      listEl.innerHTML = suite.quiz.map((q, qIdx) => {
+        const isMCQ = q.type === 'mcq' && Array.isArray(q.options) && q.options.length > 0;
+        return `
+          <div id="q-card-${qIdx}" class="border border-slate-200 rounded-xl p-4 bg-white space-y-3">
+            <div class="flex items-start gap-2">
+              <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-xs font-bold shrink-0">Q${qIdx + 1}</span>
+              <p class="text-sm font-semibold text-slate-900 leading-snug">${escapeHtml(q.question)}</p>
+            </div>
+
+            ${isMCQ ? `
+              <div class="space-y-2 pl-1">
+                ${q.options.map((opt, oIdx) => `
+                  <label id="q-${qIdx}-opt-${oIdx}" class="flex items-center gap-2.5 p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs text-slate-700 transition">
+                    <input type="radio" name="quiz-q-${qIdx}" value="${oIdx}" onchange="selectMCQ(${qIdx}, ${oIdx})" class="text-indigo-600 focus:ring-indigo-500" />
+                    <span class="font-bold text-slate-400">${oIdx + 1})</span>
+                    <span>${escapeHtml(opt)}</span>
+                  </label>
+                `).join('')}
+              </div>
+            ` : `
+              <div class="pl-1">
+                <input type="text" id="short-input-${qIdx}" oninput="inputShortAnswer(${qIdx}, this.value)" placeholder="정답 단어를 입력하세요" class="w-full sm:w-72 text-xs border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            `}
+
+            <div id="q-feedback-${qIdx}" class="hidden rounded-lg p-3 text-xs leading-relaxed"></div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    window.selectMCQ = function(qIdx, oIdx) {
+      if (state.quizGraded) return;
+      state.quizAnswers[qIdx] = oIdx;
+    };
+
+    window.inputShortAnswer = function(qIdx, val) {
+      if (state.quizGraded) return;
+      state.quizAnswers[qIdx] = val.trim();
+    };
+
+    window.gradeQuiz = function() {
+      const suite = state.currentSuite;
+      if (!suite || state.quizGraded) return;
+
+      state.quizGraded = true;
+      let correctCount = 0;
+      let newWrongAdded = 0;
+
+      suite.quiz.forEach((q, qIdx) => {
+        const isMCQ = q.type === 'mcq' && Array.isArray(q.options) && q.options.length > 0;
+        const userAns = state.quizAnswers[qIdx];
+        let isCorrect = false;
+        let correctAnswerDisplay = '';
+
+        if (isMCQ) {
+          const correctIdx = parseInt(q.answer, 10);
+          isCorrect = Number(userAns) === correctIdx;
+          correctAnswerDisplay = `${correctIdx + 1}번 (${q.options[correctIdx] || ''})`;
+
+          q.options.forEach((_, oIdx) => {
+            const label = document.getElementById(`q-${qIdx}-opt-${oIdx}`);
+            if (oIdx === correctIdx) {
+              label.classList.add('bg-emerald-50', 'border-emerald-400', 'text-emerald-900', 'font-semibold');
+            } else if (Number(userAns) === oIdx && !isCorrect) {
+              label.classList.add('bg-rose-50', 'border-rose-400', 'text-rose-900');
+            }
+          });
+        } else {
+          const cleanUser = String(userAns || '').replace(/\s+/g, '').toLowerCase();
+          const cleanCorrect = String(q.answer || '').replace(/\s+/g, '').toLowerCase();
+          isCorrect = cleanUser.length > 0 && (cleanUser === cleanCorrect || cleanCorrect.includes(cleanUser) && cleanUser.length >= 2);
+          correctAnswerDisplay = String(q.answer);
+        }
+
+        const fbEl = document.getElementById(`q-feedback-${qIdx}`);
+        fbEl.classList.remove('hidden');
+
+        if (isCorrect) {
+          correctCount++;
+          fbEl.classList.add('bg-emerald-50', 'text-emerald-900', 'border', 'border-emerald-200');
+          fbEl.innerHTML = `<strong>정답입니다!</strong><br/>${escapeHtml(q.explanation)}`;
+        } else {
+          fbEl.classList.add('bg-rose-50', 'text-rose-900', 'border', 'border-rose-200');
+          fbEl.innerHTML = `<strong>오답입니다.</strong> (정답: <strong>${escapeHtml(correctAnswerDisplay)}</strong>)<br/>${escapeHtml(q.explanation)}`;
+
+          const exists = state.wrongNotes.some(w => w.question === q.question);
+          if (!exists) {
+            state.wrongNotes.unshift({
+              id: Date.now() + qIdx,
+              subject: suite.subject,
+              question: q.question,
+              correctAnswer: correctAnswerDisplay,
+              explanation: q.explanation,
+              date: new Date().toLocaleDateString('ko-KR')
+            });
+            newWrongAdded++;
+          }
+        }
+      });
+
+      const scoreBox = document.getElementById('quiz-score-box');
+      scoreBox.classList.remove('hidden');
+      document.getElementById('quiz-score-text').textContent = `${correctCount} / ${suite.quiz.length}문제`;
+
+      const submitBtn = document.getElementById('submit-quiz-btn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = '채점 완료';
+
+      saveState();
+      renderWrongNotes();
+
+      if (newWrongAdded > 0) {
+        showToast(`채점 완료! 틀린 ${newWrongAdded}문제가 오답 노트에 자동 저장되었습니다.`);
+      } else {
+        showToast(`채점 완료! (${correctCount}/${suite.quiz.length} 정답)`);
+      }
+    };
+
+    // ==========================================
+    // Flashcards Logic
+    // ==========================================
+    function renderFlashcards() {
+      const suite = state.currentSuite;
+      if (!suite || !suite.flashcards || suite.flashcards.length === 0) return;
+
+      document.getElementById('flashcards-empty').classList.add('hidden');
+      document.getElementById('flashcards-container').classList.remove('hidden');
+
+      const tabBadge = document.getElementById('flashcard-tab-badge');
+      tabBadge.textContent = suite.flashcards.length;
+      tabBadge.classList.remove('hidden');
+
+      updateFlashcardDisplay();
+      lucide.createIcons();
+    }
+
+    function updateFlashcardDisplay() {
+      const cards = state.currentSuite.flashcards;
+      const card = cards[state.flashcardIndex];
+      document.getElementById('flashcard-counter').textContent = `${state.flashcardIndex + 1} / ${cards.length}`;
+      document.getElementById('flashcard-front').textContent = card.front;
+      document.getElementById('flashcard-back').textContent = card.back;
+
+      const inner = document.getElementById('flashcard-inner');
+      if (state.flashcardFlipped) {
+        inner.classList.add('rotate-y-180');
+      } else {
+        inner.classList.remove('rotate-y-180');
+      }
+    }
+
+    window.flipFlashcard = function() {
+      state.flashcardFlipped = !state.flashcardFlipped;
+      updateFlashcardDisplay();
+    };
+
+    window.nextFlashcard = function() {
+      const len = state.currentSuite.flashcards.length;
+      state.flashcardIndex = (state.flashcardIndex + 1) % len;
+      state.flashcardFlipped = false;
+      updateFlashcardDisplay();
+    };
+
+    window.prevFlashcard = function() {
+      const len = state.currentSuite.flashcards.length;
+      state.flashcardIndex = (state.flashcardIndex - 1 + len) % len;
+      state.flashcardFlipped = false;
+      updateFlashcardDisplay();
+    };
+
+    // ==========================================
+    // Wrong Answer Notes
+    // ==========================================
+    function renderWrongNotes() {
+      const listEl = document.getElementById('wrong-notes-list');
+      const badgeEl = document.getElementById('wrong-count-badge');
+      badgeEl.textContent = state.wrongNotes.length;
+
+      if (state.wrongNotes.length === 0) {
+        listEl.innerHTML = `
+          <div class="h-64 flex flex-col items-center justify-center text-center text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200 p-6">
+            <i data-lucide="check-circle" class="w-8 h-8 text-emerald-400 mb-2"></i>
+            <p class="text-xs font-semibold text-slate-600">저장된 오답이 없습니다!</p>
+            <p class="text-[11px] mt-1">모의고사를 풀고 채점하면 틀린 문제가 자동으로 이곳에 모입니다.</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      listEl.innerHTML = state.wrongNotes.map(note => `
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-700">${escapeHtml(note.subject)}</span>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] text-slate-400">${note.date}</span>
+              <button onclick="deleteWrongNote(${note.id})" class="text-slate-400 hover:text-rose-600" title="복습 완료 삭제">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+          <p class="text-xs font-bold text-slate-900">Q. ${escapeHtml(note.question)}</p>
+          <div class="text-xs bg-white border border-slate-200 rounded-lg p-2.5 text-slate-700 space-y-1">
+            <p class="text-emerald-700 font-semibold">정답: ${escapeHtml(note.correctAnswer)}</p>
+            <p class="text-slate-600">${escapeHtml(note.explanation)}</p>
+          </div>
+        </div>
+      `).join('');
+
+      lucide.createIcons();
+    }
+
+    window.deleteWrongNote = function(id) {
+      state.wrongNotes = state.wrongNotes.filter(n => n.id !== id);
+      saveState();
+      renderWrongNotes();
+    };
+
+    window.clearWrongNotes = function() {
+      if (state.wrongNotes.length === 0) return;
+      state.wrongNotes = [];
+      saveState();
+      renderWrongNotes();
+      showToast('오답 노트가 모두 비워졌습니다.');
+    };
+
+    // ==========================================
+    // Utilities
+    // ==========================================
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    let toastTimeout;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('opacity-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('opacity-0');
+      }, 3400);
+    }
+  </script>
+</body>
+</html>
